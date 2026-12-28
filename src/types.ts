@@ -15,9 +15,11 @@ export type RequestStatus =
   | "REFUND_FAILED"
   | "RECONCILIATION_REQUIRED";
 
-export type SubmissionStatus = "SUBMITTED" | "SELECTED" | "NOT_SELECTED" | "PAID";
+export type SubmissionStatus =
+  "SUBMITTED" | "SELECTED" | "NOT_SELECTED" | "PAID";
 export type ChainOperation = "FUND" | "PAYOUT" | "REFUND";
-export type ChainTransactionStatus = "SUBMITTED" | "CONFIRMED" | "FAILED" | "UNKNOWN";
+export type ChainTransactionStatus =
+  "SUBMITTED" | "CONFIRMED" | "FAILED" | "UNKNOWN";
 
 export type RequestCategory =
   | "shop_open"
@@ -142,7 +144,11 @@ export interface Database {
         Update: Partial<
           Pick<
             RequestRow,
-            "title" | "question" | "place_name" | "location_description" | "status"
+            | "title"
+            | "question"
+            | "place_name"
+            | "location_description"
+            | "status"
           >
         >;
       };
@@ -178,7 +184,9 @@ export interface Database {
           ChainTransactionRow,
           "request_id" | "operation" | "tx_hash"
         > &
-          Partial<Pick<ChainTransactionRow, "status" | "ledger" | "error_message">>;
+          Partial<
+            Pick<ChainTransactionRow, "status" | "ledger" | "error_message">
+          >;
         Update: Partial<
           Pick<ChainTransactionRow, "status" | "ledger" | "error_message">
         >;
@@ -194,13 +202,25 @@ export interface Database {
       };
     };
     Functions: {
-      current_wallet_address: { Args: Record<string, never>; Returns: string | null };
+      current_wallet_address: {
+        Args: Record<string, never>;
+        Returns: string | null;
+      };
       is_valid_stellar_address: { Args: { addr: string }; Returns: boolean };
       owns_request: { Args: { request_uuid: string }; Returns: boolean };
       owns_submission: { Args: { submission_uuid: string }; Returns: boolean };
-      can_read_submission: { Args: { submission_uuid: string }; Returns: boolean };
-      can_read_evidence_object: { Args: { object_name: string }; Returns: boolean };
-      can_insert_evidence_object: { Args: { object_name: string }; Returns: boolean };
+      can_read_submission: {
+        Args: { submission_uuid: string };
+        Returns: boolean;
+      };
+      can_read_evidence_object: {
+        Args: { object_name: string };
+        Returns: boolean;
+      };
+      can_insert_evidence_object: {
+        Args: { object_name: string };
+        Returns: boolean;
+      };
     };
   };
 }

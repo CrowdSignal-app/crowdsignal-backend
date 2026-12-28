@@ -114,8 +114,13 @@ describe("validators", () => {
       validateEvidenceUpload(submissionId, fileId, "image/png", 5_242_881).ok,
     ).toBe(false);
     expect(
-      validateEvidenceUpload(submissionId, fileId, "image/png", 1024, "image/webp")
-        .ok,
+      validateEvidenceUpload(
+        submissionId,
+        fileId,
+        "image/png",
+        1024,
+        "image/webp",
+      ).ok,
     ).toBe(false);
   });
 });

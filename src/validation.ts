@@ -1,9 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type {
-  Hex64,
-  RequestCategory,
-  StellarAddress,
-} from "./types.js";
+import type { Hex64, RequestCategory, StellarAddress } from "./types.js";
 
 export const MAX_REWARD_STROOPS = 10_000_000_000_000n;
 export const MAX_EXPIRY_DURATION_SECONDS = 2_592_000;
@@ -175,7 +171,8 @@ export interface CreateSubmissionInput {
 
 export function validateCreateSubmissionInput(
   input: unknown,
-): { ok: true; value: CreateSubmissionInput } | { ok: false; errors: string[] } {
+):
+  { ok: true; value: CreateSubmissionInput } | { ok: false; errors: string[] } {
   const errors: string[] = [];
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     return { ok: false, errors: ["input must be an object"] };
@@ -207,14 +204,18 @@ export function validateCreateSubmissionInput(
       value.additional_note.length > 500)
   )
     errors.push("additional_note must be at most 500 characters");
-  if (value.location_shared != null && typeof value.location_shared !== "boolean")
+  if (
+    value.location_shared != null &&
+    typeof value.location_shared !== "boolean"
+  )
     errors.push("location_shared must be a boolean");
 
   const sharesLocation = value.location_shared === true;
-  const hasCoords =
-    value.latitude != null || value.longitude != null;
+  const hasCoords = value.latitude != null || value.longitude != null;
   if (sharesLocation !== hasCoords) {
-    errors.push("coordinates must be provided if and only if location_shared is true");
+    errors.push(
+      "coordinates must be provided if and only if location_shared is true",
+    );
   }
   if (value.latitude != null && !isValidLatitude(value.latitude))
     errors.push("invalid latitude");
@@ -247,10 +248,18 @@ export function validateEvidenceUpload(
     (declaredMimeType !== undefined && declaredMimeType !== mimeType)
   )
     return { ok: false, error: "unsupported or mismatched evidence MIME type" };
-  if (!Number.isInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_EVIDENCE_BYTES)
+  if (
+    !Number.isInteger(sizeBytes) ||
+    sizeBytes <= 0 ||
+    sizeBytes > MAX_EVIDENCE_BYTES
+  )
     return { ok: false, error: "evidence must be 1-5242880 bytes" };
   const extension =
-    mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "webp";
+    mimeType === "image/jpeg"
+      ? "jpg"
+      : mimeType === "image/png"
+        ? "png"
+        : "webp";
   return {
     ok: true,
     path: `evidence/${submissionId}/${fileId}.${extension}`,

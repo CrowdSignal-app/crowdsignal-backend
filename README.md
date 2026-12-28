@@ -23,9 +23,23 @@ supabase start
 supabase db reset
 supabase test db      # 34 pgTAP RLS/storage assertions
 npm install
+npm run lint
+npm run format:check
 npm run typecheck
-npm test              # 15 Vitest unit assertions
+npm test              # 17 Vitest unit assertions
 ```
+
+## Commands
+
+| Command                | Purpose                                            |
+| ---------------------- | -------------------------------------------------- |
+| `npm run lint`         | ESLint flat config (`eslint .`, TypeScript rules)  |
+| `npm run typecheck`    | TypeScript strict type-check (`tsc --noEmit`)      |
+| `npm test`             | Unit tests (`vitest run`)                          |
+| `npm run format`       | Prettier write across the repo                     |
+| `npm run format:check` | Prettier check (CI-friendly, fails on unformatted) |
+
+ESLint uses flat config (`eslint.config.mjs` with `@eslint/js`, `typescript-eslint`, and `eslint-config-prettier`), ignoring `node_modules/`, `supabase/.temp/`, and build output.
 
 `supabase status` prints local URLs, anon/service-role keys, and the local
 `JWT_SECRET`. Never commit those values.

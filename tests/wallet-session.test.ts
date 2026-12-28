@@ -17,27 +17,44 @@ const SESSION_OPTIONS = {
 describe("wallet ownership proof", () => {
   it("verifies a real Stellar signature over the issued challenge", () => {
     const keypair = Keypair.random();
-    const challenge = createWalletChallenge(keypair.publicKey(), "localhost:3000");
+    const challenge = createWalletChallenge(
+      keypair.publicKey(),
+      "localhost:3000",
+    );
     const signature = Buffer.from(keypair.signMessage(challenge.message));
     expect(
-      verifyWalletSignature(challenge, challenge.message, signature.toString("hex")),
+      verifyWalletSignature(
+        challenge,
+        challenge.message,
+        signature.toString("hex"),
+      ),
     ).toBe(true);
     expect(
-      verifyWalletSignature(challenge, challenge.message, signature.toString("base64")),
+      verifyWalletSignature(
+        challenge,
+        challenge.message,
+        signature.toString("base64"),
+      ),
     ).toBe(true);
   });
 
   it("rejects tampered messages, wrong wallets, and expired challenges", () => {
     const keypair = Keypair.random();
     const other = Keypair.random();
-    const challenge = createWalletChallenge(keypair.publicKey(), "localhost:3000");
+    const challenge = createWalletChallenge(
+      keypair.publicKey(),
+      "localhost:3000",
+    );
     const signature = Buffer.from(keypair.signMessage(challenge.message));
     const now = Math.floor(Date.parse(challenge.expires_at) / 1000) - 10;
 
     expect(
       verifyWalletSignature(
         challenge,
-        challenge.message.replace("Domain: localhost:3000", "Domain: evil.example"),
+        challenge.message.replace(
+          "Domain: localhost:3000",
+          "Domain: evil.example",
+        ),
         signature.toString("hex"),
         now,
       ),
@@ -51,9 +68,21 @@ describe("wallet ownership proof", () => {
       ),
     ).toBe(false);
     expect(
-      verifyWalletSignature(challenge, challenge.message, signature.toString("hex"), now + 301),
+      verifyWalletSignature(
+        challenge,
+        challenge.message,
+        signature.toString("hex"),
+        now + 301,
+      ),
     ).toBe(false);
-    expect(verifyWalletSignature(challenge, challenge.message, "not-a-signature", now)).toBe(false);
+    expect(
+      verifyWalletSignature(
+        challenge,
+        challenge.message,
+        "not-a-signature",
+        now,
+      ),
+    ).toBe(false);
   });
 
   it("signs and verifies short-lived JWTs with the verified wallet claim", () => {
@@ -84,9 +113,11 @@ describe("wallet ownership proof", () => {
         audience: SESSION_OPTIONS.audience,
       }),
     ).toBeNull();
-    expect(verifyWalletSession(`${token}tampered`, JWT_SECRET, {
-      issuer: SESSION_OPTIONS.issuer,
-      audience: SESSION_OPTIONS.audience,
-    })).toBeNull();
+    expect(
+      verifyWalletSession(`${token}tampered`, JWT_SECRET, {
+        issuer: SESSION_OPTIONS.issuer,
+        audience: SESSION_OPTIONS.audience,
+      }),
+    ).toBeNull();
   });
 });

@@ -23,8 +23,16 @@ Working notes for Claude Code in this repository.
 - Do not commit `.env.local` or secrets.
 - Milestones are approval-gated — do only the current milestone.
 
+## Commands
+
+- `npm run lint` — ESLint (`eslint.config.mjs`, flat config + typescript-eslint)
+- `npm run format` / `npm run format:check` — Prettier write / check
+- `npm run typecheck` — `tsc --noEmit`
+- `npm test` — Vitest unit tests
+- `supabase test db` — pgTAP RLS/storage tests against local stack
+
 ## Milestone status
 
-- Milestone 2: repo baseline (`572d4ab`).
+- Milestone 2: repo baseline (`c118fb0`).
 - Milestone 4 (this commit): migrations, RLS, storage, typed access,
   validation, canonical metadata hash, wallet session helpers, tests.

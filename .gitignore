@@ -1,0 +1,14 @@
+# Env files
+.env
+.env.local
+.env.*.local
+
+# Supabase local artifacts
+supabase/.temp/
+supabase/.branches/
+.branches
+
+# OS / editor
+.DS_Store
+*.pem
+node_modules/

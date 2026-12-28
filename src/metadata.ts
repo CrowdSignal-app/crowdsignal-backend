@@ -69,23 +69,21 @@ function lengthPrefixedString(value: string): Buffer {
   return Buffer.concat([u32le(bytes.length), bytes]);
 }
 
-function microdegrees(value: number): bigint {
-  if (!Number.isFinite(value) || value < -90 || value > 90)
-    throw new Error("invalid microdegrees value");
+function microdegrees(value: number, min: number, max: number): bigint {
+  if (!Number.isFinite(value) || value < min || value > max)
+    throw new Error("invalid coordinate microdegrees value");
   return BigInt(Math.round(value * 1_000_000));
 }
 
 export function canonicalizeMetadata(metadata: CanonicalMetadata): Buffer {
-  if (metadata.schema_version !== 1) throw new Error("unsupported schema_version");
+  if (metadata.schema_version !== 1)
+    throw new Error("unsupported schema_version");
   if (!isHex64(metadata.chain_request_id))
     throw new Error("invalid chain_request_id");
   const reward = BigInt(metadata.reward_stroops);
   if (reward <= 0n || reward > MAX_REWARD_STROOPS)
     throw new Error("reward_stroops out of range");
-  if (
-    !Number.isSafeInteger(metadata.expires_at) ||
-    metadata.expires_at < 0
-  )
+  if (!Number.isSafeInteger(metadata.expires_at) || metadata.expires_at < 0)
     throw new Error("invalid expires_at");
 
   const parts: Buffer[] = [
@@ -104,11 +102,15 @@ export function canonicalizeMetadata(metadata: CanonicalMetadata): Buffer {
     parts.push(u8(0));
   }
 
+  if ((metadata.latitude == null) !== (metadata.longitude == null)) {
+    throw new Error("latitude and longitude must be provided together");
+  }
+
   if (metadata.latitude != null && metadata.longitude != null) {
     parts.push(
       u8(1),
-      i64le(microdegrees(metadata.latitude)),
-      i64le(microdegrees(metadata.longitude)),
+      i64le(microdegrees(metadata.latitude, -90, 90)),
+      i64le(microdegrees(metadata.longitude, -180, 180)),
     );
   } else {
     parts.push(u8(0));
@@ -136,5 +138,7 @@ export function canonicalizeMetadata(metadata: CanonicalMetadata): Buffer {
 }
 
 export function computeMetadataHash(metadata: CanonicalMetadata): string {
-  return createHash("sha256").update(canonicalizeMetadata(metadata)).digest("hex");
+  return createHash("sha256")
+    .update(canonicalizeMetadata(metadata))
+    .digest("hex");
 }

@@ -34,5 +34,14 @@ Working notes for Claude Code in this repository.
 ## Milestone status
 
 - Milestone 2: repo baseline (`c118fb0`).
-- Milestone 4 (this commit): migrations, RLS, storage, typed access,
-  validation, canonical metadata hash, wallet session helpers, tests.
+- Milestone 4: migrations, RLS, storage, typed access, validation, canonical
+  metadata hash, wallet session helpers, tests.
+- Milestone 7: `20261229000003_m7_funding_metadata.sql` adds funding chain
+  metadata (`chain_request_id`, `contract_id`, `funding_tx_hash`,
+  `funded_at_stroops`, `settlement_tx_hash`).
+- Milestone 8: `20261229000004_m8_submission_expiry.sql` adds
+  `submission_request_is_open(uuid)` to enforce `status = 'OPEN'` and
+  `expires_at > now()` on submission inserts, and lets contributors read their
+  own submissions directly (needed for PostgREST `INSERT ... RETURNING`).
+  Private `evidence` bucket stores JPEG/PNG/WebP <= 5 MB under
+  `evidence/<submission_uuid>/<path>` with wallet-scoped storage RLS.

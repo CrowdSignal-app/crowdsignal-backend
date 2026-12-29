@@ -1,6 +1,6 @@
 begin;
 
-select plan(34);
+select plan(38);
 
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -32,7 +32,11 @@ insert into public.requests (
   ('55555555-5555-4555-8555-555555555558', repeat('8', 64),
    'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD',
    'Other requester draft', 'Is the road entrance blocked?', 'road_access',
-   'Gomti Nagar, Lucknow', 200000000, now() + interval '1 day', repeat('9', 64), 'DRAFT');
+   'Gomti Nagar, Lucknow', 200000000, now() + interval '1 day', repeat('9', 64), 'DRAFT'),
+  ('66666666-6666-4666-8666-666666666669', repeat('7', 64),
+   'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB',
+   'Expired open request', 'Is the shop open right now?', 'shop_open',
+   'Hazratganj, Lucknow', 100000000, now() - interval '1 hour', repeat('7', 64), 'OPEN');
 
 insert into public.submissions (
   id, request_id, contributor_wallet, answer, explanation
@@ -152,6 +156,12 @@ $$, 'P0001', 'only service_role may set chain-confirmed or immutable request sta
   'cannot forge funding transaction hash');
 
 select throws_ok($$
+  update public.requests set last_synced_at = now()
+  where id = '44444444-4444-4444-8444-444444444444'
+$$, 'P0001', 'only service_role may set chain-confirmed or immutable request state',
+  'cannot forge chain sync timestamp');
+
+select throws_ok($$
   insert into public.chain_transactions (
     request_id, operation, tx_hash, status
   ) values (
@@ -229,6 +239,17 @@ select throws_ok($$
   insert into public.submissions (
     id, request_id, contributor_wallet, answer, explanation
   ) values (
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd', '66666666-6666-4666-8666-666666666669',
+    'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC',
+    'Closed', 'Shutter was down when I passed.'
+  )
+$$, '42501', 'new row violates row-level security policy for table "submissions"',
+  'cannot submit on expired OPEN request');
+
+select throws_ok($$
+  insert into public.submissions (
+    id, request_id, contributor_wallet, answer, explanation
+  ) values (
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', '11111111-1111-4111-8111-111111111111',
     'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE',
     'Closed', 'Shutter was down when I passed.'
@@ -255,6 +276,23 @@ select is(
 );
 
 select lives_ok($$
+  do $inner$
+  declare inserted_id uuid;
+  begin
+    insert into public.submissions (
+      id, request_id, contributor_wallet, answer, explanation
+    ) values (
+      'abababab-abab-4aba-8aba-abababababab', '33333333-3333-4333-8333-333333333333',
+      'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC',
+      'Open', 'Shutters are up and customers are inside.'
+    ) returning id into inserted_id;
+    if inserted_id is distinct from 'abababab-abab-4aba-8aba-abababababab'::uuid then
+      raise exception 'unexpected inserted id';
+    end if;
+  end $inner$;
+$$, 'contributor can insert own submission with RETURNING (PostgREST select-after-insert)');
+
+select lives_ok($$
   insert into public.evidence_files (
     id, submission_id, storage_path, mime_type, file_size_bytes
   ) values (
@@ -274,6 +312,14 @@ select throws_ok($$
   )
 $$, '42501', 'new row violates row-level security policy for table "evidence_files"',
   'cannot attach evidence to another contributor submission');
+
+select is(
+  public.can_insert_evidence_object(
+    'evidence/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/88888888-8888-4888-8888-888888888888.png'
+  ),
+  false,
+  'storage insert policy rejects evidence object path owned by another wallet'
+);
 
 select set_config('request.jwt.claims',
   '{"role":"authenticated","wallet_address":"GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB"}', true);

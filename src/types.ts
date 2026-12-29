@@ -47,6 +47,7 @@ export interface RequestRow {
   latitude: number | null;
   longitude: number | null;
   radius_meters: number | null;
+  evidence_guidance: string | null;
   reward_stroops: number;
   expires_at: string;
   metadata_hash: Hex64;
@@ -56,6 +57,7 @@ export interface RequestRow {
   payout_tx_hash: Hex64 | null;
   refund_tx_hash: Hex64 | null;
   selected_submission_id: string | null;
+  last_synced_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -138,7 +140,9 @@ export interface Database {
               | "latitude"
               | "longitude"
               | "radius_meters"
+              | "evidence_guidance"
               | "status"
+              | "contract_id"
             >
           >;
         Update: Partial<
@@ -148,7 +152,11 @@ export interface Database {
             | "question"
             | "place_name"
             | "location_description"
+            | "evidence_guidance"
             | "status"
+            | "contract_id"
+            | "funding_tx_hash"
+            | "last_synced_at"
           >
         >;
       };

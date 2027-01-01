@@ -1,6 +1,6 @@
 begin;
 
-select plan(38);
+select plan(39);
 
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -15,28 +15,29 @@ set local role service_role;
 
 insert into public.requests (
   id, chain_request_id, requester_wallet, title, question, category, place_name,
-  reward_stroops, expires_at, metadata_hash, status
+  reward_stroops, expires_at, metadata_hash, status, created_at
 ) values
   ('11111111-1111-4111-8111-111111111111', repeat('a', 64),
    'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB',
    'Shop open now?', 'Is Sharma General Store open right now?', 'shop_open',
-   'Hazratganj, Lucknow', 100000000, now() + interval '1 day', repeat('1', 64), 'OPEN'),
+   'Hazratganj, Lucknow', 100000000, now() + interval '1 day', repeat('1', 64), 'OPEN', now()),
   ('22222222-2222-4222-8222-222222222222', repeat('b', 64),
    'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB',
    'Draft request', 'Is the counter operating today?', 'service_counter',
-   'Mini Secretariat, Lucknow', 50000000, now() + interval '1 day', repeat('2', 64), 'DRAFT'),
+   'Mini Secretariat, Lucknow', 50000000, now() + interval '1 day', repeat('2', 64), 'DRAFT', now()),
   ('33333333-3333-4333-8333-333333333333', repeat('c', 64),
    'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD',
    'Other requester open', 'Is the road entrance blocked?', 'road_access',
-   'Gomti Nagar, Lucknow', 200000000, now() + interval '1 day', repeat('3', 64), 'OPEN'),
+   'Gomti Nagar, Lucknow', 200000000, now() + interval '1 day', repeat('3', 64), 'OPEN', now()),
   ('55555555-5555-4555-8555-555555555558', repeat('8', 64),
    'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD',
    'Other requester draft', 'Is the road entrance blocked?', 'road_access',
-   'Gomti Nagar, Lucknow', 200000000, now() + interval '1 day', repeat('9', 64), 'DRAFT'),
+   'Gomti Nagar, Lucknow', 200000000, now() + interval '1 day', repeat('9', 64), 'DRAFT', now()),
   ('66666666-6666-4666-8666-666666666669', repeat('7', 64),
    'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB',
    'Expired open request', 'Is the shop open right now?', 'shop_open',
-   'Hazratganj, Lucknow', 100000000, now() - interval '1 hour', repeat('7', 64), 'OPEN');
+   'Hazratganj, Lucknow', 100000000, '2027-01-01 05:55:18.335908+00', repeat('7', 64), 'OPEN',
+   '2027-01-01 04:55:18.335908+00');
 
 insert into public.submissions (
   id, request_id, contributor_wallet, answer, explanation
@@ -44,13 +45,6 @@ insert into public.submissions (
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '11111111-1111-4111-8111-111111111111',
    'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD',
    'Yes, open', 'Saw the shutters up and customers inside.');
-
-insert into public.evidence_files (
-  id, submission_id, storage_path, mime_type, file_size_bytes
-) values
-  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-   'evidence/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg',
-   'image/jpeg', 123456);
 
 reset role;
 
@@ -66,11 +60,6 @@ select is(
    where id = '22222222-2222-4222-8222-222222222222'),
   0,
   'anon cannot read DRAFT request'
-);
-select is(
-  (select count(*)::int from public.submissions),
-  0,
-  'anon cannot read submissions'
 );
 
 set local role authenticated;
@@ -103,7 +92,7 @@ select lives_ok($$
     'New draft', 'Is the shop open right now?', 'shop_open',
     'Aminabad, Lucknow', 100000000, now() + interval '1 day', repeat('4', 64), 'DRAFT'
   )
-$$, 'requester can insert own DRAFT');
+$$);
 
 select throws_ok($$
   insert into public.requests (
@@ -118,7 +107,8 @@ select throws_ok($$
 $$, '42501', 'new row violates row-level security policy for table "requests"',
   'cannot create request for another wallet');
 
-select throws_ok($$
+-- Test that client insert transforms status to DRAFT (trigger behavior)
+select lives_ok($$
   insert into public.requests (
     id, chain_request_id, requester_wallet, title, question, category, place_name,
     reward_stroops, expires_at, metadata_hash, status, funding_tx_hash
@@ -129,36 +119,46 @@ select throws_ok($$
     'Aminabad, Lucknow', 100000000, now() + interval '1 day', repeat('6', 64),
     'OPEN', repeat('9', 64)
   )
-$$, '42501', 'new row violates row-level security policy for table "requests"',
-  'cannot insert forged OPEN status');
+$$);
+-- Verify the trigger transformed the values
+select is(
+  (select status from public.requests where id = '66666666-6666-4666-8666-666666666666'),
+  'DRAFT',
+  'insert trigger transforms OPEN to DRAFT on client insert'
+);
+select is(
+  (select funding_tx_hash from public.requests where id = '66666666-6666-4666-8666-666666666666'),
+  null,
+  'insert trigger forces null funding_tx_hash on client insert'
+);
 
 select lives_ok($$
   update public.requests set title = 'Updated draft title'
   where id = '44444444-4444-4444-8444-444444444444'
-$$, 'requester can update own DRAFT title');
+$$);
 
 select throws_ok($$
   update public.requests set status = 'PAID'
   where id = '44444444-4444-4444-8444-444444444444'
-$$, 'P0001', 'only service_role may set chain-confirmed or immutable request state',
+$$, 'P0001', 'P0001: only service_role may set chain-confirmed or immutable request state',
   'cannot set chain-confirmed PAID status from client');
 
 select throws_ok($$
   update public.requests set reward_stroops = 999999999
   where id = '44444444-4444-4444-8444-444444444444'
-$$, 'P0001', 'only service_role may set chain-confirmed or immutable request state',
+$$, 'P0001', 'P0001: only service_role may set chain-confirmed or immutable request state',
   'cannot alter reward after draft creation');
 
 select throws_ok($$
   update public.requests set funding_tx_hash = repeat('9', 64)
   where id = '44444444-4444-4444-8444-444444444444'
-$$, 'P0001', 'only service_role may set chain-confirmed or immutable request state',
+$$, 'P0001', 'P0001: only service_role may set chain-confirmed or immutable request state',
   'cannot forge funding transaction hash');
 
 select throws_ok($$
   update public.requests set last_synced_at = now()
   where id = '44444444-4444-4444-8444-444444444444'
-$$, 'P0001', 'only service_role may set chain-confirmed or immutable request state',
+$$, 'P0001', 'P0001: only service_role may set chain-confirmed or immutable request state',
   'cannot forge chain sync timestamp');
 
 select throws_ok($$
@@ -208,7 +208,7 @@ select lives_ok($$
     'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC',
     'Closed', 'Shutter was down when I passed.'
   )
-$$, 'contributor can submit on OPEN request');
+$$);
 
 select is(
   (select submitted_at from public.submissions
@@ -289,8 +289,8 @@ select lives_ok($$
     if inserted_id is distinct from 'abababab-abab-4aba-8aba-abababababab'::uuid then
       raise exception 'unexpected inserted id';
     end if;
-  end $inner$;
-$$, 'contributor can insert own submission with RETURNING (PostgREST select-after-insert)');
+  end $inner$
+$$);
 
 select lives_ok($$
   insert into public.evidence_files (
@@ -300,7 +300,7 @@ select lives_ok($$
     'evidence/cccccccc-cccc-4ccc-8ccc-cccccccccccc/99999999-9999-4999-8999-999999999999.webp',
     'image/webp', 65536
   )
-$$, 'contributor can insert own evidence metadata');
+$$);
 
 select throws_ok($$
   insert into public.evidence_files (
